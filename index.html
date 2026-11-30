@@ -194,7 +194,7 @@ const nl=(v,d=0)=>Number(v||0).toLocaleString('nl-NL',{maximumFractionDigits:d,m
 const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
 const today=()=>new Date().toISOString().slice(0,10);
 let toastT;function msg(t,long){const o=document.getElementById('toast');o.textContent=t;o.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>o.classList.remove('on'),long||/…$/.test(t)?9000:4000);const s=document.getElementById('stat');if(s)s.textContent=t}
-async function getJSON(u,o){const r=await fetch(u,o);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+async function getJSON(u,o){o=o||{};const c=o.signal?null:new AbortController(),tm=c&&setTimeout(()=>c.abort(),o.timeout||45000);try{const r=await fetch(u,c?Object.assign({},o,{signal:c.signal}):o);if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}catch(e){if(e&&e.name=='AbortError')throw new Error('de dienst reageerde niet binnen '+Math.round((o.timeout||45000)/1000)+' seconden');throw e}finally{if(tm)clearTimeout(tm)}}
 const netErr=e=>(e&&/Failed to fetch|NetworkError|Load failed/i.test(e.message||''))?'geen verbinding met de dienst':(e&&e.message)||String(e);
 
 /* ---------- geo ---------- */
@@ -250,6 +250,7 @@ async function loadUnits(){if(G.level=='gemeente')return loadGemeenten();if(!G.g
   G.jaarGeladen=y;
   try{const gs=await ogcAll(base+'/collections/gemeenten/items?f=json&limit=200&bbox='+b,3);const g=gs.find(f=>((f.properties||{}).gemeentecode||(f.properties||{}).gemeenteCode)==G.gem.code);if(!g)throw 0;G.tot=numProps(g.properties);G.totSrc='CBS-cijfers voor de gemeente'}catch(e){G.tot=agg(G.units);G.totSrc='berekend uit de '+coll}
   try{const f=await kwbFill(y,`startswith(WijkenEnBuurten,'${G.gem.code}')`);Object.entries(f.rows[G.gem.code]||{}).forEach(([k,v])=>{if(G.tot[k]==null)G.tot[k]=v})}catch(e){}
+  if(!G.units.find(u=>u.code==G.sel))G.sel=null;render();
   msg('Leefbaarometer, RIVM-gezondheid, groen en politiecijfers ophalen…');try{await loadSets(G.units,G.gem,G.level,G.tot);G.setErrs=SETS.errs;G.misJaar=SETS.misJaar}catch(e){}
   if(!G.units.find(u=>u.code==G.sel))G.sel=null;save();render();msg(G.units.length+' '+coll+' geladen (CBS '+y+')'+(SETS.errs.length?'; niet bereikbaar: '+SETS.errs.map(x=>x.split(':')[0]).join(', '):''));return}catch(e){if(/404/.test(e.message)||/geen /.test(e.message))continue;msg('CBS laden mislukt: '+netErr(e));return}}
  msg('Geen CBS-gegevens gevonden voor '+G.gem.naam)}
